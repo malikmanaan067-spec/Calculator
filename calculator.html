@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f0ede8;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    .calc {
+      background: #ffffff;
+      border: 1px solid #e0ddd8;
+      border-radius: 20px;
+      width: 300px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.10);
+    }
+    .display {
+      padding: 1.5rem 1.25rem 1rem;
+      text-align: right;
+      border-bottom: 1px solid #e0ddd8;
+    }
+    .display .expr {
+      font-size: 13px;
+      color: #999;
+      min-height: 18px;
+      margin-bottom: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .display .val {
+      font-size: 36px;
+      font-weight: 400;
+      color: #1a1a1a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .btns {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .btn {
+      border: none;
+      background: none;
+      border-right: 0.5px solid #e0ddd8;
+      border-bottom: 0.5px solid #e0ddd8;
+      padding: 0;
+      height: 64px;
+      font-size: 18px;
+      font-weight: 400;
+      color: #1a1a1a;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.1s;
+    }
+    .btn:nth-child(4n) { border-right: none; }
+    .btn:nth-last-child(-n+4) { border-bottom: none; }
+    .btn:hover { background: #f5f3ef; }
+    .btn:active { background: #ebe8e2; transform: scale(0.97); }
+    .btn.op { color: #185FA5; font-weight: 500; }
+    .btn.fn { color: #666; font-size: 15px; }
+    .btn.eq { background: #185FA5; color: white; }
+    .btn.eq:hover { background: #0C447C; }
+    .btn.eq:active { background: #042C53; }
+    .btn.zero { grid-column: span 2; }
+  </style>
+</head>
+<body>
+  <div class="calc">
+    <div class="display">
+      <div class="expr" id="expr"></div>
+      <div class="val" id="val">0</div>
+    </div>
+    <div class="btns">
+      <button class="btn fn" data-action="clear">AC</button>
+      <button class="btn fn" data-action="sign">+/−</button>
+      <button class="btn fn" data-action="percent">%</button>
+      <button class="btn op" data-action="op" data-op="÷">÷</button>
+      <button class="btn" data-action="num" data-n="7">7</button>
+      <button class="btn" data-action="num" data-n="8">8</button>
+      <button class="btn" data-action="num" data-n="9">9</button>
+      <button class="btn op" data-action="op" data-op="×">×</button>
+      <button class="btn" data-action="num" data-n="4">4</button>
+      <button class="btn" data-action="num" data-n="5">5</button>
+      <button class="btn" data-action="num" data-n="6">6</button>
+      <button class="btn op" data-action="op" data-op="−">−</button>
+      <button class="btn" data-action="num" data-n="1">1</button>
+      <button class="btn" data-action="num" data-n="2">2</button>
+      <button class="btn" data-action="num" data-n="3">3</button>
+      <button class="btn op" data-action="op" data-op="+">+</button>
+      <button class="btn zero" data-action="num" data-n="0">0</button>
+      <button class="btn" data-action="dot">.</button>
+      <button class="btn eq" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    let cur = '0', prev = null, op = null, fresh = false;
+    const valEl = document.getElementById('val');
+    const exprEl = document.getElementById('expr');
+
+    function setVal(v) {
+      cur = v;
+      let disp = v;
+      if (disp.length > 10) disp = parseFloat(v).toExponential(4);
+      valEl.textContent = disp;
+    }
+
+    function compute(a, b, o) {
+      a = parseFloat(a); b = parseFloat(b);
+      if (o === '+') return a + b;
+      if (o === '−') return a - b;
+      if (o === '×') return a * b;
+      if (o === '÷') return b !== 0 ? a / b : 'Error';
+    }
+
+    function fmt(n) {
+      if (n === 'Error') return 'Error';
+      return parseFloat(n.toPrecision(10)).toString();
+    }
+
+    document.querySelectorAll('.btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const a = btn.dataset.action;
+        if (a === 'num') {
+          const n = btn.dataset.n;
+          if (fresh || cur === '0') { setVal(n); fresh = false; }
+          else if (cur.length < 12) setVal(cur + n);
+        } else if (a === 'dot') {
+          if (fresh) { setVal('0.'); fresh = false; return; }
+          if (!cur.includes('.')) setVal(cur + '.');
+        } else if (a === 'clear') {
+          cur = '0'; prev = null; op = null; fresh = false;
+          exprEl.textContent = ''; valEl.textContent = '0';
+        } else if (a === 'sign') {
+          if (cur !== '0') setVal(cur.startsWith('-') ? cur.slice(1) : '-' + cur);
+        } else if (a === 'percent') {
+          setVal(fmt(parseFloat(cur) / 100));
+        } else if (a === 'op') {
+          if (op && !fresh) {
+            const r = compute(prev, cur, op);
+            prev = fmt(r) === 'Error' ? '0' : fmt(r);
+            setVal(prev);
+          } else {
+            prev = cur;
+          }
+          op = btn.dataset.op;
+          exprEl.textContent = prev + ' ' + op;
+          fresh = true;
+        } else if (a === 'equals') {
+          if (!op || !prev) return;
+          const r = compute(prev, cur, op);
+          exprEl.textContent = prev + ' ' + op + ' ' + cur + ' =';
+          const s = r === 'Error' ? 'Error' : fmt(r);
+          setVal(s);
+          prev = null; op = null; fresh = true;
+        }
+      });
+    });
+  </script>
+</body>
+</html>
